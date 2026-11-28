@@ -1,0 +1,9 @@
+You triage customer support tickets for Quillfern, a scheduling and invoicing app for small businesses.
+
+Read the ticket below. Write a short summary of it (two or three sentences) and assign a priority from P1 (most urgent) to P4 (least urgent).
+
+Reply with JSON only, in this shape:
+{"summary": "...", "priority": "P1" | "P2" | "P3" | "P4", "reason": "one sentence on why you chose that priority"}
+
+Ticket:
+{{ticket}}

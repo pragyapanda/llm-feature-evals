@@ -1,0 +1,76 @@
+name: LLM eval
+
+# Runs the golden set against both prompts and both models on every pull request
+# that touches the feature, then fails the check if the pass rate drops below
+# the number in eval-threshold.json.
+on:
+  pull_request:
+    paths:
+      - "prompts/**"
+      - "golden/**"
+      - "promptfooconfig.yaml"
+      - "eval-threshold.json"
+      - "scripts/**"
+      - ".github/workflows/eval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROMPTFOO_VERSION: "0.126.0"
+      PROMPTFOO_DISABLE_TELEMETRY: "1"
+    steps:
+      - name: Check for ANTHROPIC_API_KEY
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            msg="Eval skipped: the ANTHROPIC_API_KEY secret isn't available. This is expected on pull requests from forks. A maintainer can run the eval from a branch in this repo."
+            echo "::notice title=LLM eval skipped::$msg"
+            echo "## LLM eval skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.has_key == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.has_key == 'true'
+        with:
+          node-version: "22"
+
+      - name: Run promptfoo eval
+        if: steps.key.outputs.has_key == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set +e
+          # --no-cache so latency is real. promptfoo exits 100 when some tests fail;
+          # that's fine here, the next step decides pass or fail on the threshold.
+          npx --yes "promptfoo@${PROMPTFOO_VERSION}" eval --no-cache --no-progress-bar
+          code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 100 ]; then
+            echo "::error::promptfoo crashed with exit code $code"
+            exit "$code"
+          fi
+
+      - name: Check pass rate against threshold
+        if: steps.key.outputs.has_key == 'true'
+        run: node scripts/check-pass-rate.mjs results/latest.json eval-threshold.json
+
+      - name: Upload results
+        if: always() && steps.key.outputs.has_key == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: promptfoo-results
+          path: results/latest.json
+          if-no-files-found: ignore

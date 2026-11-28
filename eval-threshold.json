@@ -1,0 +1,4 @@
+{
+  "min_pass_rate": 0.8,
+  "note": "Placeholder. Replace with your measured baseline minus a noise margin. See README section 'How the pass rate threshold is set'."
+}

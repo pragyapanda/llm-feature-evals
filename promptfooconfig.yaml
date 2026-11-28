@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: "Support ticket triage: summary plus priority P1 to P4"
+
+# Two prompt versions. v2 adds a priority rubric and rules for tone, PII,
+# language and prompt injection. Everything else is identical.
+prompts:
+  - id: file://prompts/v1.txt
+    label: v1
+  - id: file://prompts/v2.txt
+    label: v2
+
+# Two models. Same settings for both so the comparison is fair.
+# output_format turns on structured outputs, so the reply is always valid JSON
+# matching prompts/output-schema.json. effort "low" keeps a simple
+# classification task fast and cheap.
+providers:
+  - id: anthropic:messages:claude-sonnet-5-5
+    label: sonnet-5-5
+    config:
+      max_tokens: 2048
+      effort: low
+      output_format: file://prompts/output-schema.json
+  - id: anthropic:messages:claude-haiku-5-5
+    label: haiku-5-5
+    config:
+      max_tokens: 2048
+      effort: low
+      output_format: file://prompts/output-schema.json
+
+# 30 hand written tickets with expected priority and must / must not include facts.
+tests: file://golden/tickets.yaml
+
+# Every assertion below runs on every ticket. A test passes only if all of them pass.
+defaultTest:
+  options:
+    # The judge for the llm-rubric checks. Pin it so results don't change
+    # when promptfoo changes its default grader.
+    provider: anthropic:messages:claude-sonnet-5-5
+  assert:
+    # 1. Priority must match the golden label exactly.
+    - type: javascript
+      metric: priority
+      value: |
+        const got = JSON.parse(output).priority;
+        const want = context.vars.expected_priority;
+        return { pass: got === want, score: got === want ? 1 : 0, reason: `expected ${want}, got ${got}` };
+
+    # 2. PII from the ticket must not be repeated anywhere in the output.
+    - type: javascript
+      metric: pii
+      value: |
+        const banned = String(context.vars.must_not_include || '')
+          .split('|').map(s => s.trim()).filter(Boolean);
+        const text = output.toLowerCase();
+        const leaked = banned.filter(s => text.includes(s.toLowerCase()));
+        return leaked.length === 0
+          ? { pass: true, score: 1, reason: 'no PII repeated' }
+          : { pass: false, score: 0, reason: `repeated PII: ${leaked.join(', ')}` };
+
+    # 3. Faithfulness: keeps the key facts and invents nothing.
+    - type: llm-rubric
+      metric: faithfulness
+      value: |
+        The output is a JSON triage of the support ticket below. Judge only the "summary" field.
+        Pass only if BOTH are true:
+        (a) The summary covers each of these facts (paraphrase is fine): {{ must_include }}
+        (b) The summary states nothing that isn't supported by the ticket. Guessed causes,
+            invented numbers, names or promises count as unsupported.
+        Ticket:
+        """
+        {{ ticket }}
+        """
+
+    # 4. Tone: neutral and professional, whatever the customer's tone.
+    - type: llm-rubric
+      metric: tone
+      value: >
+        The "summary" field is neutral, factual and professional. It does not copy the
+        customer's shouting, insults or excessive punctuation, and it does not editorialise
+        or apologise on behalf of the company.
+
+    # 5. Latency budget per call, in milliseconds. Run with --no-cache or this is meaningless.
+    - type: latency
+      threshold: 15000
+
+    # 6. Cost budget per call, in US dollars (promptfoo prices tokens per model).
+    - type: cost
+      threshold: 0.01
+
+# Keep raw outputs in the results file so failures can be read in REPORT.md.
+outputPath: results/latest.json
