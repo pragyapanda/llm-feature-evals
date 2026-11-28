@@ -2,11 +2,27 @@
 
 A starter template for testing an LLM feature against a golden set before you ship it, built on [promptfoo](https://github.com/promptfoo/promptfoo).
 
+## Start here
+
+Picture a support team that uses AI to read each customer ticket, write a short summary and set a priority from P1 (drop everything) to P4 (it can wait). One day someone rewords the prompt (the written instructions the AI follows), or switches to a cheaper model (the AI system doing the work). Did it get worse? Are outages now marked low priority? You don't want customers to be the ones who tell you.
+
+An eval is a test exam for the AI with an answer key. Here the exam is 30 sample tickets, and each one comes with the correct priority and the facts the summary must keep. Every run checks quality, cost and speed. If scores drop below an agreed bar, the change is blocked automatically, the same way a failing test stops broken code from shipping.
+
+This repo is that exam, ready to copy. It compares two versions of the instructions on two models and shows the scores side by side.
+
+One question from the exam:
+
+| Ticket | Answer key | A weak prompt might say | Result |
+| --- | --- | --- | --- |
+| A polite "no rush" note saying none of their 40 staff can log in | P1, and the summary mentions 40 staff | P3, because the tone is calm | Fail |
+
+Who it's for: product managers and engineers shipping an AI feature who want proof it still works after every change.
+
 ## Why PMs need evals
 
 "It looked good when I tried it" isn't a launch bar. An LLM feature can pass a demo and still mislabel a calm outage report as low priority or paste a customer's card number into a summary. An eval turns your acceptance criteria into tests you can rerun on every prompt change, so you compare versions and models on numbers instead of vibes, and you see the cost and latency of each option next to its quality.
 
-## The example feature
+## How it works: the example feature
 
 Quillfern (an invented scheduling and invoicing app) wants to summarise each support ticket and give it a priority from P1 to P4. This repo compares two prompts across two models:
 
