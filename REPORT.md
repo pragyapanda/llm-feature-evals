@@ -59,4 +59,11 @@ Next review date:
 
 ## 4. How I'd use this as a PM
 
-<!-- TODO (Pragya): how I'd use this as a PM -->
+<!-- DRAFT: replace with your own words -->
+I'd run this before any LLM feature reaches a customer, and again on every prompt or model change after that. The part I care about most happens before the run: agreeing the bars in section 1 with engineering and whoever owns the outcome, so nobody moves the target once the numbers are in.
+
+Then I'd read the failures before the averages. A high pass rate can still hide the one missed P1 that costs a client their trust. Section 2 is where I'd spend most of my time, and where the fixes for the next prompt version come from.
+
+It also changes the conversation with stakeholders. Instead of a demo, I can show quality, cost and latency side by side for each option and explain why we picked the cheaper model or paid for the better one. It's the same rule I use in UAT: every PASS must be observed. A demo is one observation. A golden set rerun on every change is evidence.
+
+When a real ticket breaks the feature in production, it goes into the golden set (with personal data removed), so the same failure can't quietly come back.
